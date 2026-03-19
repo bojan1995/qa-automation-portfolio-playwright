@@ -1,0 +1,117 @@
+name: QA Automation Suite
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Run daily at 8am UTC
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      test_suite:
+        description: 'Which suite to run'
+        required: false
+        default: 'all'
+        type: choice
+        options: [all, e2e, api, performance, ai]
+
+jobs:
+  test:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    env:
+      BASE_URL: https://automationexercise.com
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Create results directory
+        run: mkdir -p test-results/screenshots
+
+      - name: Run E2E tests
+        if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == 'e2e' || github.event.inputs.test_suite == ''
+        run: npx playwright test tests/e2e --reporter=list
+        continue-on-error: true
+
+      - name: Run API tests
+        if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == 'api' || github.event.inputs.test_suite == ''
+        run: npx playwright test tests/api --reporter=list
+        continue-on-error: true
+
+      - name: Run Performance tests
+        if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == 'performance' || github.event.inputs.test_suite == ''
+        run: npx playwright test tests/performance --reporter=list
+        continue-on-error: true
+
+      - name: Run AI tests
+        if: github.event.inputs.test_suite == 'all' || github.event.inputs.test_suite == 'ai' || github.event.inputs.test_suite == ''
+        run: npx playwright test tests/ai --reporter=list
+        continue-on-error: true
+
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ github.run_id }}
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ github.run_id }}
+          path: test-results/
+          retention-days: 7
+
+      - name: Comment PR with results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let summary = '## 🧪 QA Test Results\n\n';
+
+            try {
+              const results = JSON.parse(fs.readFileSync('test-results/results.json', 'utf8'));
+              const passed = results.stats?.expected ?? 0;
+              const failed = results.stats?.unexpected ?? 0;
+              const total = passed + failed;
+
+              summary += `| Status | Count |\n|--------|-------|\n`;
+              summary += `| ✅ Passed | ${passed} |\n`;
+              summary += `| ❌ Failed | ${failed} |\n`;
+              summary += `| 📊 Total | ${total} |\n\n`;
+
+              if (failed > 0) {
+                summary += `⚠️ **${failed} test(s) failed.** Check the artifacts for details.\n`;
+              } else {
+                summary += `✅ **All tests passed!**\n`;
+              }
+            } catch (e) {
+              summary += '⚠️ Could not parse test results\n';
+            }
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: summary
+            });

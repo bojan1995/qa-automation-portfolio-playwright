@@ -1,0 +1,29 @@
+{
+  "name": "qa-portfolio",
+  "version": "1.0.0",
+  "description": "AI-Powered QA Automation Suite",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:e2e": "playwright test tests/e2e",
+    "test:api": "playwright test tests/api",
+    "test:performance": "playwright test tests/performance",
+    "test:ai": "playwright test tests/ai",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "docker:build": "docker build -t qa-portfolio .",
+    "docker:run": "docker run --rm -e GROQ_API_KEY=$GROQ_API_KEY qa-portfolio"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "axios": "^1.13.6",
+    "dotenv": "^17.3.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}

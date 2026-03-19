@@ -1,0 +1,12 @@
+# Environment variables — NEVER commit real keys
+.env
+
+# Playwright output
+playwright-report/
+test-results/
+
+# Dependencies
+node_modules/
+
+# TypeScript build
+dist/
